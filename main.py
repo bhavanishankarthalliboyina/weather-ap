@@ -81,6 +81,12 @@ async def get_weather(
                 status_code=500,
                 detail={"error": "Weather service configuration error"}
             )
+        elif "API rate limit exceeded" in str(e):
+            logger.error("API rate limit exceeded")
+            raise HTTPException(
+                status_code=429,
+                detail={"error": "API rate limit exceeded. Please try again later."}
+            )
         else:
             logger.error(f"Value error for {city}: {str(e)}")
             raise HTTPException(

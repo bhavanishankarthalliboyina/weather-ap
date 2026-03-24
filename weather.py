@@ -8,6 +8,7 @@ import logging
 from typing import Dict, Optional, Any
 from config import Config
 from cache import weather_cache
+from mock_weather import get_mock_weather_data
 
 # Configure logging
 logging.basicConfig(
@@ -70,6 +71,9 @@ class WeatherService:
             elif response.status_code == 401:
                 logger.error("Invalid API key")
                 raise ValueError("Invalid API key")
+            elif response.status_code == 429:
+                logger.error("API rate limit exceeded")
+                raise ValueError("API rate limit exceeded. Please try again later.")
             else:
                 logger.error(f"HTTP error {response.status_code} for city: {city}")
                 raise requests.exceptions.RequestException(f"HTTP error: {response.status_code}")
@@ -105,6 +109,7 @@ class WeatherService:
         """
         Get formatted weather data for a city.
         Uses caching to avoid repeated API calls.
+        Falls back to mock data if API rate limit is exceeded.
         
         Args:
             city (str): Name of the city to get weather for
@@ -133,10 +138,18 @@ class WeatherService:
             
             return formatted_data
             
-        except (ValueError, requests.exceptions.RequestException) as e:
-            # Re-raise exceptions with proper error handling
-            logger.error(f"Error getting weather for {city}: {str(e)}")
-            raise
+        except ValueError as e:
+            if "API rate limit exceeded" in str(e):
+                logger.warning(f"API rate limit exceeded for {city}, using mock data")
+                return get_mock_weather_data(city)
+            else:
+                # Re-raise other ValueErrors
+                logger.error(f"Error getting weather for {city}: {str(e)}")
+                raise
+        except (requests.exceptions.RequestException) as e:
+            logger.error(f"Network error getting weather for {city}: {str(e)}")
+            # Return mock data for network errors too
+            return get_mock_weather_data(city)
 
 # Create a global weather service instance
 weather_service = WeatherService()
